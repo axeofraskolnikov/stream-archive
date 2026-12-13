@@ -1,4 +1,5 @@
 import requests
+import os
 import subprocess
 import time
 from pathlib import Path
@@ -63,3 +64,13 @@ while not stream_ended:
                 segment_number += 1
 
 
+command = "ffmpeg -f concat -i segments.txt -c copy full_stream.mp4"
+result = subprocess.call(command.split())
+
+if result == 0:
+    print("ffmpeg command executed successfully")
+    for i in downloaded_files:
+        os.remove(i)
+    open("segments.txt", "w").close()
+else:
+    print("ffmpeg failed to combine")

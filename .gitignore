@@ -2,3 +2,7 @@ venv/
 .venv/
 __pycache__/
 __pycache__
+*.ts
+media_playlist.m3u8
+asmoada.m3u8
+segments.txt

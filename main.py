@@ -1,0 +1,65 @@
+import requests
+import subprocess
+import time
+from pathlib import Path
+from get_media_m3u8 import get_media_m3u8
+
+
+stream_ended = False
+segment_number = None
+downloaded_files = []
+
+while not stream_ended:
+    if get_media_m3u8():
+        time.sleep(6)
+
+    media_playlist = "media_playlist.m3u8"
+
+    for line in open(media_playlist):
+        if "#EXT-X-ENDLIST" in line:
+            stream_ended = True
+
+    for line in open(media_playlist):
+        if "#EXT-X-MEDIA-SEQUENCE" in line:
+            segment_number = int(line.split(':')[1])
+
+        if segment_number is None:
+            continue
+
+        li = line.strip()
+        if li and not li.startswith("#"):
+            filename = f"seg{segment_number}.ts"
+
+            if Path(filename).exists():
+                segment_number += 1
+                continue
+            else:
+                segment_url = li.rstrip()
+
+                response = requests.get(segment_url)
+
+                #retry logic
+                if 500 <= response.status_code <= 599:
+                    for retry in range(0, 3):
+                        response = requests.get(segment_url)
+
+                        if response.status_code == 200:
+                            break
+
+                        time.sleep(0.5)
+
+                if response.status_code == 200:
+                    with open(filename, "wb") as file:
+                        file.write(response.content)
+                        print(f"{filename} downloaded successfully")
+
+                    downloaded_files.append(filename)
+                    
+                    with open("segments.txt", "a") as file:
+                        file.write(f"file 'seg{segment_number}.ts'\n")
+                else:
+                    print(f"download failed with status code:{response.status_code}")
+
+                segment_number += 1
+
+

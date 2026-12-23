@@ -4,5 +4,8 @@ __pycache__/
 __pycache__
 *.ts
 *.m3u8
+*.mp4
 segments.txt
 downloads/
+docs/todo.md
+

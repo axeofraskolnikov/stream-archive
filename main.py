@@ -9,54 +9,43 @@ from pathlib import Path
 
 stream_ended = False
 segment_number = None
-downloaded_files = []
+channel_name = input("Enter the name of the channel:")
 
-def fetch_master_playlist(playwright: Playwright):
+def is_live(channel_name):
+    response = requests.get('https://www.twitch.tv/' +channel_name).content.decode('utf-8')
+    if re.search(r'"isLiveBroadcast"\s*:\s*true\b', response):
+        return True
+    else:
+        return False
+
+if is_live(channel_name):
+    print(f"{channel_name} is live")
+else:
+    print(f"{channel_name} is not live")
+    sys.exit()
+
+
+url = (f"https://www.twitch.tv/{channel_name}")
+
+def fetch_master_playlist(playwright: Playwright, url):
     firefox = playwright.firefox
-    browser = firefox.launch()
+    browser = firefox.launch(headless=False)
     page = browser.new_page()
+
     with page.expect_response(re.compile(r"\.m3u8")) as response_info:
-        page.goto("https://www.twitch.tv/fps_shaka",
-                  wait_until="domcontentloaded")
+            page.goto(url,
+                    wait_until="commit")
+
     response = response_info.value
+
+    with open("master_playlist.m3u8", "wb") as file:
+        file.write(response.body())
+    
     browser.close()
 
-    return response.url
-
 with sync_playwright() as playwright:
-    master_playlist = fetch_master_playlist(playwright)
+    fetch_master_playlist(playwright, url)
 
-def is_live(master_playlist):
-    master_playlist_response = requests.get(master_playlist)
-    if master_playlist_response.status_code != 200:
-        print("coudlnt fetch the master_playlist")
-        print("the streamer may not be live")
-        sys.exit()
-
-    media_playlist_url = None
-
-    for line in master_playlist_response.text.splitlines():
-        if not line.startswith("#"):
-            media_playlist_url = line.strip()
-
-    if media_playlist_url != None:
-        media_playlist_response = requests.get(media_playlist_url)
-        media_playlist_text = media_playlist_response.text
-
-        if "#EXT-X-ENDLIST" in media_playlist_text:
-            return False,master_playlist_response
-        else:
-            return True,master_playlist_response
-    else:
-        print("couldnt fetch the media playlist")
-
-live, master_playlist_response = is_live(master_playlist)
-
-if live:
-    with open("master_playlist.m3u8", "w") as file:
-        file.write(master_playlist_response.text)
-else:
-    stream_ended = True
 
 def get_media_m3u8():
     for line in open("master_playlist.m3u8"):
@@ -78,7 +67,6 @@ def get_media_m3u8():
                 elif response.status_code == 404:
                     print(f"coudlnt download the file status code:{response.status_code}")
                     return False
-
 
 
 def download_segments(segment_url, filename, segment_number):
@@ -149,8 +137,9 @@ except KeyboardInterrupt:
 
 if stream_ended:
     print("the streamer is not live")
+    sys.exit()
 
-command = "ffmpeg -f concat -safe 0 -i segments.txt -c copy full_stream.mp4"
+command = "ffmpeg -f concat -safe 0 -i segments.txt -c copy full_stream.mp4 -hide_banner"
 result = subprocess.call(command.split())
 
 if result == 0:

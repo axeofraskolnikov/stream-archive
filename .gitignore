@@ -9,4 +9,4 @@ __pycache__
 segments.txt
 downloads/
 docs/todo.md
-
+.env

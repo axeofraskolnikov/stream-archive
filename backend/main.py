@@ -28,9 +28,6 @@ def create_job(job: schemas.JobCreate, db: Session = Depends(get_db)):
 
     live = is_live(job.channel_name)
 
-    if not live:
-        raise HTTPException(status_code=409, detail=f"{job.channel_name} is not live")
-
     new_job = models.Job(
         channel_name = job.channel_name,
         status = "pending"
@@ -40,4 +37,42 @@ def create_job(job: schemas.JobCreate, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(new_job)
 
-    return new_job
+    response = {
+        "id": new_job.id,
+        "channel_name": new_job.channel_name,
+        "status": new_job.status
+    }
+
+    if not live:
+        response["message"] = f"{new_job.channel_name} is offline, would you like to monitor them and start recording when they go live?"
+
+    return response
+
+@app.post("/jobs/{job_id}/start")
+def start_job(job_id: int, db: Session = Depends(get_db)):
+
+    job = db.get(models.Job, job_id)
+
+    if job is None:
+        raise HTTPException(status_code=404, detail=f"job not found")
+
+    live = is_live(job.channel_name)
+
+    if not live:
+        response = {
+                "status": job.status,
+                "message": f"{job.channel_name} is offline, would you like to monitor them and start recording when they go live?"
+        }
+    else:
+        if job.status not in("processing", "completed"):
+            job.status = "processing"
+            db.commit()
+            db.refresh(job)
+
+        response = {
+            "status": job.status
+        }
+
+    return response
+
+

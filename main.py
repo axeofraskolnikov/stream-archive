@@ -6,10 +6,13 @@ import re
 import sys
 from playwright.sync_api import sync_playwright, Playwright
 from pathlib import Path
+from backend import models
+from backend.database import SessionLocal
 
 stream_ended = False
 segment_number = None
-channel_name = input("Enter the name of the channel:")
+channel_name = sys.argv[1]
+job_id = int(sys.argv[2])
 
 def is_live(channel_name):
     response = requests.get('https://www.twitch.tv/' +channel_name).content.decode('utf-8')
@@ -135,9 +138,15 @@ except KeyboardInterrupt:
     print("KeyboardInterrupt detected")
 
 
-if stream_ended:
-    print("the streamer is not live")
-    sys.exit()
+with SessionLocal() as db:
+    job = db.query(models.Job).filter(
+        models.Job.id == job_id
+    ).first()
+
+    if job is None:
+        print("wtf")
+    else:
+        job.status = "stopped"
 
 command = "ffmpeg -f concat -safe 0 -i segments.txt -c copy full_stream.mp4 -hide_banner"
 result = subprocess.call(command.split())

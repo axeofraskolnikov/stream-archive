@@ -10,3 +10,5 @@ segments.txt
 downloads/
 docs/todo.md
 .env
+test.py
+*.m4s

@@ -12,4 +12,5 @@ class Job(Base):
     created_at: Mapped[datetime] = mapped_column(
         server_default=func.now()
     )
+    process_id: Mapped[int | None ] = mapped_column(nullable=True)
 

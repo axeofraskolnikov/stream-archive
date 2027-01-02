@@ -1,6 +1,7 @@
 import subprocess
 import sys
 import signal
+import os
 from fastapi import FastAPI, HTTPException, Depends, status
 from backend.twitch import is_live
 from sqlalchemy.orm import Session
@@ -8,7 +9,6 @@ from .database import Base, engine, get_db
 from . import models, schemas
 
 Base.metadata.create_all(bind=engine)
-
 
 app = FastAPI()
 
@@ -94,6 +94,8 @@ def start_job(job_id: int, db: Session = Depends(get_db)):
 
         process = subprocess.Popen([sys.executable, "main.py", job.channel_name, str(job.id)])
 
+        job.process_id = process.pid
+
         response = {
             "status": job.status,
             "message": f"recording has been started"
@@ -117,8 +119,15 @@ def stop_job(job_id: int, db: Session = Depends(get_db)):
     if job.status != "recording":
         raise HTTPException(status_code=409, detail=f"the stream is not being recorded atm")
 
+    if job.process_id is None:
+        raise HTTPException(status_code=409, detail=f"No active recording process found")
+
     job.status = "stopped"
 
+    os.kill(job.process_id, signal.SIGINT)
+
+
+    job.process_id = None
 
     db.commit()
     db.refresh(job)
